@@ -12,18 +12,18 @@ struct global_state gs;
 struct layer_state ls[LAYERS];
 
 struct midi_changes {
-	int gs_enabled : 1;
-	int gs_tempo : 1;
-	int program : 1;
-	int volume: 1;
-	int harmonic_bar_set : 1;
-	int all : 1;
-	int pedal_cc : 8;
-	int pedal_mode : 8;
-	int active : 1;
-	int transposition_extra_active : 1;
+	uint8_t gs_enabled : 1;
+	uint8_t gs_tempo : 1;
+	uint8_t program : 1;
+	uint8_t volume: 1;
+	uint8_t harmonic_bar_set : 1;
+	uint8_t all : 1;
+	uint8_t pedal_cc : 8;
+	uint8_t pedal_mode : 8;
+	uint8_t active : 1;
+	uint8_t transposition_extra_active : 1;
 #if 0
-	int part: 1;
+	uint8_t part: 1;
 #endif
 };
 
