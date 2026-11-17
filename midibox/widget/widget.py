@@ -2,6 +2,7 @@ import os
 import sys
 import signal
 import functools
+import math
 import pathlib
 
 from typing import Any
@@ -96,6 +97,13 @@ class MidiboxQuickWidget(QQuickWidget):
         config = kwargs.get('config', {})
         init_context(self.ctx, ro, config)
 
+        # Report the height the QML content really needs (it depends on the
+        # gui scale and on the font DPI) and tell the parent layout when it
+        # changes, instead of a fixed guess.
+        self._content = ro.children()[1]
+        self._content.implicitHeightChanged.connect(self.updateGeometry)
+        self._content.my_scaleChanged.connect(self.updateGeometry)
+
         if kwargs.get("playlist_url") is not None:
             wv = ro.findChild(QObject, "playlistWebView")
             if wv is not None:
@@ -105,13 +113,15 @@ class MidiboxQuickWidget(QQuickWidget):
             # Set empty source to avoid bad contextProperty references on exit
             getattr(app, "aboutToQuit").connect(functools.partial(self.setSource, QUrl.fromLocalFile("")))
 
+    def _content_height(self) -> int:
+        c = self._content
+        return math.ceil(c.property("implicitHeight") * c.property("my_scale"))
+
     def minimumSizeHint(self) -> QSize:
-        return QSize(0, 720)#1280//2, 720//2)
-        return QSize(1280 // 2, 720 // 2)
+        return QSize(0, self._content_height())
 
     def sizeHint(self) -> QSize:
-        return QSize(0, 720)
-        return QSize(1280 // 1, 720 // 1)
+        return QSize(0, self._content_height())
 
 
 def create_gui(midibox: BaseMidibox, big_mode: bool = False, disable_sandbox: bool = False, config: Any = None) -> Application:
