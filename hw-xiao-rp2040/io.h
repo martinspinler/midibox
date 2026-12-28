@@ -66,11 +66,13 @@ public:
 
 class PioUartMidiSerial: public VirtualSerial
 {
-	std::vector<uint8_t> m_input_message;
+	/* Written in IRQ (rx_cb), read in the main loop. Each index is changed only
+	 * by one side and overflows together with the buffer size. */
+	volatile uint8_t m_buf[256];
+	volatile uint8_t m_wr;
+	volatile uint8_t m_rd;
 public:
-	PioUartMidiSerial() {
-		m_input_message.reserve(256);
-	};
+	PioUartMidiSerial(): m_wr(0), m_rd(0) {};
 	virtual ~PioUartMidiSerial() {};
 
 	void begin(int speed);

@@ -175,20 +175,21 @@ size_t UartMidiSerial::write(uint8_t byte)
 
 int PioUartMidiSerial::available()
 {
-	return m_input_message.size();
+	return (uint8_t) (m_wr - m_rd);
 }
 
 int PioUartMidiSerial::read()
 {
-	char ch;
-	if (m_input_message.empty()) {
+	uint8_t rd = m_rd;
+	uint8_t ch;
+
+	if (rd == m_wr) {
 		return -1;
 	}
 
-	ch = m_input_message.front();
-	m_input_message.erase(m_input_message.begin());
+	ch = m_buf[rd];
+	m_rd = rd + 1;
 	return ch;
-
 }
 
 size_t PioUartMidiSerial::write(uint8_t byte)
@@ -198,6 +199,13 @@ size_t PioUartMidiSerial::write(uint8_t byte)
 
 void PioUartMidiSerial::rx_cb(uint8_t byte)
 {
-	m_input_message.push_back(byte);
+	uint8_t wr = m_wr;
+
+	/* Drop the byte when the buffer is full */
+	if ((uint8_t) (wr + 1) == m_rd)
+		return;
+
+	m_buf[wr] = byte;
+	m_wr = wr + 1;
 }
 
