@@ -26,6 +26,9 @@ class TCPOSCRequestHandler(socketserver.BaseRequestHandler):
         super().setup()
         print("TCP OSC client connected", self.client_address)
         self.server.clients.append(self)
+        # Messages are sent from several threads (MIDI input, player, GUI and
+        # handlers of clients), they must not mix in the TCP stream.
+        self._send_lock = threading.Lock()
 
     def _recv(self, size: int) -> bytes:
         recv = bytes()
@@ -67,7 +70,8 @@ class TCPOSCRequestHandler(socketserver.BaseRequestHandler):
 
     def send_msg(self, msg: OscMessage | OscBundle) -> None:
         try:
-            self.request.sendall(msg.size.to_bytes(length=4, byteorder='big') + msg.dgram)
+            with self._send_lock:
+                self.request.sendall(msg.size.to_bytes(length=4, byteorder='big') + msg.dgram)
         except Exception:
             pass
 

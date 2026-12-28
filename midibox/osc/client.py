@@ -82,6 +82,7 @@ class OscClient(threading.Thread):
         self.gp = gp
         self.s: Optional[socket.socket] = None
         self._discover = discover
+        self._send_lock = threading.Lock()
 
     def start(self) -> None:
         self.alive = threading.Event()
@@ -111,10 +112,12 @@ class OscClient(threading.Thread):
         self.send_msg(builder.build())
 
     def send_msg(self, msg: OscMessage | OscBundle) -> None:
-        if self.s is None:
+        s = self.s
+        if s is None:
             return
         try:
-            self.s.sendall(msg.size.to_bytes(length=4, byteorder='big') + msg.dgram)
+            with self._send_lock:
+                s.sendall(msg.size.to_bytes(length=4, byteorder='big') + msg.dgram)
         except OSError:
             pass
 
