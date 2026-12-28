@@ -18,6 +18,10 @@ class MidiplayerOSCClientHandler(DispatchedOSCRequestHandler):
         #self._last_status = self.mp.status.copy()
         self.mp_update_cb(self.mp.status)
 
+    def finish(self) -> None:
+        self.mp.update_cbs.remove(self.mp_update_cb)
+        super().finish()
+
     def __init_dispatcher(self) -> None:
         # Player section
         self.map("/player/play", lambda addr, x: self.play())
