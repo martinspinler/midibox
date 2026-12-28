@@ -293,13 +293,18 @@ Item {
 					anchors.fill: parent
 					columns: 2
 
-					Label{text: qsTr("Percussion: " + (layerx.current.percussion))}
+					Label{
+						property var item: percussions.find(p => p.value === layerx.current.percussion)
+						text: qsTr("Percussion: " + (item ? item.text : layerx.current.percussion))
+					}
 					Slider {
+						objectName: "percussionSlider"
 						Layout.fillWidth: true
 						Layout.alignment: Qt.AlignHCenter
-						from: 0; to: 4; stepSize: 1
-						value: layerx.current.percussion
-						onMoved: layerx.current.percussion = Math.round(value)
+						// Position is the index to the list, not the value of the register
+						from: 0; to: percussions.length - 1; stepSize: 1
+						value: percussions.findIndex(p => p.value === layerx.current.percussion)
+						onMoved: layerx.current.percussion = percussions[Math.round(value)].value
 					}
 					Label{text: qsTr("Harmonic Bar 16': " + (layerx.current.harmonic_bar0))}
 					Slider {

@@ -75,6 +75,7 @@ def populate_context(ctx: QQmlContext, box: BaseMidibox) -> ApplicationContext:
     ctx.setContextProperty("pedalCcModel", ns.pcm)
     ctx.setContextProperty("pedalModeModel", ns.pmm)
     ctx.setContextProperty("playModeModel", ns.plmm)
+    ctx.setContextProperty("percussions", [{"text": k, "value": v} for k, v in box.layers[0].percussions])
 
     return ns
 
