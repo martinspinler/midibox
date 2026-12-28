@@ -46,7 +46,11 @@ static inline void handler_pio()
 	pio_interrupt_clear(pio_sel, UART_RX_IRQ_NUM);
 	if (uart_rx_handler)
 	{
-		uint data = pio_sm_get_blocking(pio_sel, sm_sel);
-		uart_rx_handler(data >> 24);
+		/* More bytes could arrive before the IRQ was served. The flag is
+		 * cleared before reading, so the next byte raises a new IRQ. */
+		while (!pio_sm_is_rx_fifo_empty(pio_sel, sm_sel)) {
+			uint data = pio_sm_get(pio_sel, sm_sel);
+			uart_rx_handler(data >> 24);
+		}
 	}
 }
