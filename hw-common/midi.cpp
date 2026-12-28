@@ -1086,7 +1086,7 @@ void midi_send_init()
 
 	for (i = 0; i < LAYERS; i++) {
 		struct layer_state & lr = ls[i];
-		struct midi_changes changes;
+		struct midi_changes changes = {0};
 
 		changes.all = 1;
 		midi_update_layer(lr, lr.r, changes);
