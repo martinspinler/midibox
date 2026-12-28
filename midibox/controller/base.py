@@ -91,6 +91,13 @@ def check_prop_program(s, v):
     else:
         return s._program
 
+def check_prop_percussion(s, v):
+    # Accept both the value of the register and the index to the list. There is
+    # no conflict: the first three values are the same as their index.
+    if v in [value for _, value in s.percussions]:
+        return v
+    return s.percussions[clamp(v, 0, 4)][1]
+
 LayerProps: list[CheckedProp[Any]] = [
     SIntProp('transposition'),
     SIntProp('transposition_extra'),
@@ -109,7 +116,7 @@ LayerProps: list[CheckedProp[Any]] = [
     SIntProp('cutoff'),
     SIntProp('decay'),
     UIntProp('portamento_time'),
-    CheckedProp('percussion', 0, lambda s, v: s.percussions[clamp(v, 0, 4)][1]),
+    CheckedProp('percussion', 0, check_prop_percussion),
     *[
         CheckedProp(f'harmonic_bar{i}', 0, lambda s, v: clamp(v, 0, 15)) for i in range(9)
     ],
