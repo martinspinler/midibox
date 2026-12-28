@@ -397,7 +397,9 @@ void midi_handle_controller_cmd(int origin, const uint8_t *c, uint16_t len)
 	static Message<128> msg;
 	static struct layer_state_reg lr_prev_r;
 	static struct global_state gs_prev;
-	static uint8_t _sysex[32];
+	/* Must be able to hold the whole register struct */
+	static uint8_t _sysex[sizeof(struct layer_state_reg) > sizeof(struct global_state_reg) ?
+			sizeof(struct layer_state_reg) : sizeof(struct global_state_reg)];
 
 	uint8_t * s;
 	uint8_t cmd;
