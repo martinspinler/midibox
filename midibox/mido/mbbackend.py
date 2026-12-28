@@ -219,14 +219,15 @@ class MidoMidibox(BaseMidibox):
                     while self.portin is None and not self._midi_thread_exit:
                         try:
                             self._open_port()
+                            self._init_config(retries=1)
                         except PortNotFoundError:
                             time.sleep(0.2)
-                            continue
-
-                        try:
-                            self._init_config(retries=1)
-                        except ConnectionError:
+                        except Exception as e:
+                            # The port can vanish at any time. The type of the
+                            # exception depends on the backend of mido.
+                            self._log.warning(f"Midibox reconnect failed: {e!r}")
                             self.close()
+                            time.sleep(0.2)
 
                     if self.portin is not None:
                         self._emit_hw_change(True)
@@ -234,7 +235,11 @@ class MidoMidibox(BaseMidibox):
 
                 elif not checking:
                     checking = True
-                    self._send_mbreq(self._CMD_READ_REQ, self._LAYER_GENERAL, 0, 1)
+                    try:
+                        self._send_mbreq(self._CMD_READ_REQ, self._LAYER_GENERAL, 0, 1)
+                    except Exception as e:
+                        # No response, so it will be reconnected
+                        self._log.warning(f"Midibox check failed: {e!r}")
             elif checking:
                 checking = False
 
