@@ -138,7 +138,10 @@ class OscClient(threading.Thread):
         return find_midibox_osc(timeout=2.0)
 
     def connect(self) -> None:
-        self.s = None
+        s, self.s = self.s, None
+        if s is not None:
+            s.close()
+
         if self._discover and self.addr is None:
             while self.s is None and self.alive.is_set() and self.addr is None:
                 addr = self._discover_addr()
@@ -176,14 +179,19 @@ class OscClient(threading.Thread):
                 data = self._recv(4)
                 size = int.from_bytes(data, byteorder='big')
                 data = self._recv(size)
-
-                for m in OscPacket(data).messages:
-                    self.handle_msg(m)
-            except ConnectionError:
+            except OSError:
+                # Not only ConnectionError, e.g. also timeout or unreachable host
                 self.gp._emit_connection_change(False)
                 self.connect()
                 if self.s is not None and self.alive.is_set():
                     self.gp.initialize()
+                continue
+
+            try:
+                for m in OscPacket(data).messages:
+                    self.handle_msg(m)
+            except Exception as e:
+                print("OSC client: can't process message:", repr(e))
 
 
 class OscMidibox(BaseMidibox):
