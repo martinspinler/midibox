@@ -520,7 +520,16 @@ class MidoMidibox(BaseMidibox):
         lr.transposition_extra_active = True if c[0] & 8 else False
         lr.active_status = True if c[1] & 1 else False
         lr.transposition_extra_status = True if c[1] & 2 else False
-        lr.rangel, lr.rangeu, lr.volume = c[6], c[7], c[8]
+        # Each limit is checked against the other one, so begin with the one which
+        # makes the range wider. Otherwise it would be clamped by the old limit
+        # and written back to the device.
+        if c[6] > lr.rangeu:
+            lr.rangeu = c[7]
+            lr.rangel = c[6]
+        else:
+            lr.rangel = c[6]
+            lr.rangeu = c[7]
+        lr.volume = c[8]
         lr.mode = c[9]
         lr.transposition = c[10] - 64
         lr.transposition_extra = c[11] - 64
