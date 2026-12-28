@@ -267,8 +267,8 @@ class OscMidibox(BaseMidibox):
                         prop = grps[1]
                         pedal = self.general.pedals[index]
                         if hasattr(pedal, prop):
-                            kwargs = {prop: getattr(pedal, prop)}
                             setattr(pedal, f"_{prop}", params[0])
+                            kwargs = {prop: getattr(pedal, prop)}
                             pedal.emit('control_change', **kwargs)
 
             elif prop == "layers" and len(addr) >= 2:
@@ -292,8 +292,8 @@ class OscMidibox(BaseMidibox):
                             prop = grps[1]
                             pedal = lr.pedals[index]
                             if hasattr(pedal, prop):
-                                kwargs = {prop: getattr(pedal, prop)}
                                 setattr(pedal, f"_{prop}", params[0])
+                                kwargs = {prop: getattr(pedal, prop)}
                                 pedal.emit('control_change', **kwargs)
 
     def initialize(self) -> None:
