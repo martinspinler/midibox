@@ -110,8 +110,13 @@ void check_inputs()
 	static const int ANALOG_PEDALS = 3;
 	static const int ANALOG_PEDALS_AVG = 16;
 	int i, j;
-	static unsigned long ms = 0, cms;
-	static unsigned long pedal_value_prev_time[ANALOG_PEDALS] = {0};
+	/* Keep the times in us and compare only differences:
+	 * the 32b micros() overflows every 71 min */
+	static const uint32_t ANALOG_PERIOD_US = 6000;
+	static const uint32_t ANALOG_HOLDOFF_US = 20000;
+	static uint32_t last_read = 0;
+	uint32_t now;
+	static uint32_t pedal_value_prev_time[ANALOG_PEDALS] = {0};
 	static uint8_t pedal_value_prev[ANALOG_PEDALS] = {0};
 	static uint16_t pedal_value_avg[ANALOG_PEDALS][ANALOG_PEDALS_AVG] = {0};
 
@@ -122,9 +127,9 @@ void check_inputs()
 	uint16_t pmin, pmax;
 
 
-	cms = micros() / 1000;
-	if (cms > ms + 5) {
-		ms = cms;
+	now = micros();
+	if ((uint32_t) (now - last_read) >= ANALOG_PERIOD_US) {
+		last_read = now;
 
 		for (i = 0; i < ANALOG_PEDALS; i++) {
 			send = 0;
@@ -184,12 +189,12 @@ void check_inputs()
 
 			if (
 					((val < pmin || val > pmax) || (val == 0x00 || val == 0x7f)) &&
-					pedal_value_prev_time[i] + 20 < ms &&
+					(uint32_t) (now - pedal_value_prev_time[i]) > ANALOG_HOLDOFF_US &&
 					pedal_value_prev[i] != val) {
 				pedal_value_prev[i] = val;
 
 				midi_handle_pedal_input(i, val);
-				pedal_value_prev_time[i] = ms;
+				pedal_value_prev_time[i] = now;
 			}
 		}
 	}
