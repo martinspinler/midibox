@@ -21,11 +21,11 @@ static int parse_req_size(std::vector<uint8_t> &m_output_message)
 		req_size = m_output_message.size();
 		if (m_output_message.back() != SystemExclusiveEnd)
 			req_size += 1;
-	} else if (cmd == ProgramChange || cmd == AfterTouchChannel) {
+	} else if (cmd == ProgramChange || cmd == AfterTouchChannel || cmd == TimeCodeQuarterFrame || cmd == SongSelect) {
 		req_size = 2;
-	} else if (cmd == NoteOn || cmd == NoteOff || cmd == AfterTouchPoly|| cmd == ControlChange) {
+	} else if (cmd == NoteOn || cmd == NoteOff || cmd == AfterTouchPoly || cmd == ControlChange || cmd == PitchBend || cmd == SongPosition) {
 		req_size = 3;
-	} else if (cmd >= 0xF8 && cmd <= 0xFF) {
+	} else if (cmd == TuneRequest || (cmd >= 0xF8 && cmd <= 0xFF)) {
 		req_size = 1;
 	} else {
 		std::cerr << "Unknown message in write: " << (int) cmd << "\n";
