@@ -11,6 +11,9 @@ from threading import Thread
 
 READ_TIMEOUT = 1.0
 
+# The HW drops notes from the host 2 seconds after the last request
+KEEP_ALIVE_PERIOD = 0.8
+
 # Bit in the global "status" register (offset 1 of global_state_reg)
 # set by the HW once it receives Active Sensing from the piano.
 GS_STATUS_INITED = 1
@@ -78,6 +81,7 @@ class MidoMidibox(BaseMidibox):
         self._cb_data: Optional[list[int]] = None
         self._cb_data_waiting: Optional[Tuple[int, int, int]] = None
 
+        self._last_request = 0.0
         self._midi_thread_exit = False
         self._midi_thread = Thread(target=self._connection_check)
 
@@ -211,6 +215,8 @@ class MidoMidibox(BaseMidibox):
             time.sleep(0.2)
             if not self.PERIODIC_CHECK:
                 self._midi_last_activity = time.time()
+            else:
+                self._keep_alive()
             if time.time() > self._midi_last_activity + 1:
                 if time.time() > self._midi_last_activity + 2:
                     self._log.info("Midibox reconnecting")
@@ -242,6 +248,17 @@ class MidoMidibox(BaseMidibox):
                         self._log.warning(f"Midibox check failed: {e!r}")
             elif checking:
                 checking = False
+
+    def _keep_alive(self) -> None:
+        # The check of connection below isn't enough: it sends nothing when
+        # the piano plays. The INFO request has no response, so it isn't
+        # an activity for that check.
+        if self.portout is None or time.monotonic() < self._last_request + KEEP_ALIVE_PERIOD:
+            return
+        try:
+            self._send_mbreq(self._CMD_INFO, self._LAYER_GENERAL, 0, 0)
+        except Exception as e:
+            self._log.warning(f"Midibox keep-alive failed: {e!r}")
 
     def _input_callback(self, msg: mido.Message) -> None:
         self._midi_last_activity = time.time()
@@ -276,6 +293,7 @@ class MidoMidibox(BaseMidibox):
         assert c < 0xF0
         if msg:
             assert reqlen == len(msg)
+        self._last_request = time.monotonic()
         self.send([0xF0, self._SYSEX_ID, c, offset, reqlen] + msg + [0xF7])
 
     def _wait_for_cb_data(self, timeout: float = READ_TIMEOUT) -> Optional[list[int]]:
