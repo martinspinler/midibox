@@ -27,7 +27,8 @@ public:
 class VirtualMidiSerial: public VirtualSerial
 {
 	int m_verbosity;
-	int m_as;
+	bool m_as_enabled;
+	unsigned long m_as_last;
 	RtMidiIn  m_midiin;
 	RtMidiOut m_midiout;
 
@@ -37,7 +38,7 @@ class VirtualMidiSerial: public VirtualSerial
 	std::vector<uint8_t> m_output_message;
 public:
 	VirtualMidiSerial(std::string client_name, std::string port_name, int verbosity = 0) :
-		m_midiin(RtMidi::UNSPECIFIED, client_name), m_midiout(RtMidi::UNSPECIFIED, client_name), m_port_name(port_name), m_verbosity(verbosity), m_as(0) {}
+		m_midiin(RtMidi::UNSPECIFIED, client_name), m_midiout(RtMidi::UNSPECIFIED, client_name), m_port_name(port_name), m_verbosity(verbosity), m_as_enabled(false), m_as_last(0) {}
 	virtual ~VirtualMidiSerial() {};
 
 	void begin(int speed);

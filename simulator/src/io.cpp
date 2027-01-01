@@ -4,6 +4,10 @@
 
 using namespace midi;
 
+/* Players usually don't send Active Sensing, so emulate it on ports which use it.
+ * Must be well below the 300 ms receiver timeout in the MIDI library. */
+static const unsigned long ACTIVE_SENSING_PERIOD_US = 100000;
+
 static int parse_req_size(std::vector<uint8_t> &m_output_message)
 {
 	uint8_t cmd;
@@ -120,11 +124,11 @@ int VirtualMidiSerial::available()
 	}
 
 	m_midiin.getMessage(&m_input_message);
-	if (m_as> 10) {
-		if (m_input_message.empty()) {
-
-			m_input_message.push_back(0xfe);
-			m_as-= 3;
+	if (m_as_enabled && m_input_message.empty()) {
+		unsigned long now = micros();
+		if (now - m_as_last >= ACTIVE_SENSING_PERIOD_US) {
+			m_input_message.push_back(ActiveSensing);
+			m_as_last = now;
 		}
 	}
 	print_msg(m_input_message, m_port_name + " IN  ", m_verbosity);
@@ -157,7 +161,7 @@ size_t VirtualMidiSerial::write(uint8_t byte)
 		m_midiout.sendMessage(&m_output_message);
 
 		if (m_output_message.front() == 0xfe)
-			m_as++;
+			m_as_enabled = true;
 
 		m_output_message.clear();
 	}
