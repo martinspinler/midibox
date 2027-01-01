@@ -8,7 +8,7 @@
 
 using namespace midi;
 
-static unsigned long next_tick = 0;
+static uint32_t next_tick = 0;
 static uint32_t last_keep_alive = 0;
 static bool keep_alive_valid = false;
 
@@ -76,11 +76,16 @@ void midi_loop()
 	MU.read();
 
 #ifdef MIDI_TC_INTERNAL
-	static unsigned long us;
+	uint32_t us, period;
 
+	/* Compare only the difference: the 32b micros() overflows every 71 min */
 	us = micros();
-	if (us > next_tick) {
-		next_tick = us + 1000000 / (gs.tempo * 24 / 60);
+	if ((int32_t) (us - next_tick) >= 0) {
+		period = 60000000 / (gs.tempo * 24);
+		next_tick += period;
+		/* Too late for the next tick too: don't try to catch up */
+		if ((int32_t) (us - next_tick) >= 0)
+			next_tick = us + period;
 		midi_handle_tc();
 	}
 #endif
