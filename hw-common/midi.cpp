@@ -3,10 +3,14 @@
 
 #define MIDI_TC_INTERNAL
 
+/* MIDI from host is ignored when no midibox SysEx came within this time */
+#define KEEP_ALIVE_TIMEOUT_US 2000000
+
 using namespace midi;
 
 static unsigned long next_tick = 0;
-static unsigned long last_keep_alive = 0;
+static uint32_t last_keep_alive = 0;
+static bool keep_alive_valid = false;
 
 struct global_state gs;
 struct layer_state ls[LAYERS];
@@ -41,8 +45,30 @@ static uint8_t pedal_press_orig[LAYERS][PEDALS];
 
 void midi_handle_tc();
 
+static void keep_alive_received()
+{
+	last_keep_alive = micros();
+	keep_alive_valid = true;
+}
+
+/* Must be called periodically: the expiration is latched, otherwise
+ * the host would look alive again after the 32b micros() overflow (71 min) */
+static void keep_alive_check()
+{
+	if (keep_alive_valid && (uint32_t) (micros() - last_keep_alive) >= KEEP_ALIVE_TIMEOUT_US)
+		keep_alive_valid = false;
+}
+
+static bool host_midi_allowed()
+{
+	keep_alive_check();
+	return gs.r.check_keep_alive == 0 || keep_alive_valid;
+}
+
 void midi_loop()
 {
+	keep_alive_check();
+
 	MS1.read();
 #ifdef MIDIBOX_HAVE_PORT1
 	MS2.read();
@@ -569,12 +595,12 @@ void handleUsbMidiMessage(const Message<128> & msg)
 	if (msg.type == SystemExclusive) {
 		if (msg.sysexArray[1] == MIDIBOX_SYSEX_ID1 || msg.sysexArray[1] == MIDIBOX_SYSEX_ID2) {
 			midi_handle_controller_cmd(1, msg.sysexArray + 1, msg.getSysExSize() - 2);
-			last_keep_alive = micros();
+			keep_alive_received();
 		} else if (msg.sysexArray[1] == MIDIBOX_PEDAL_SYSEX_ID) {
 			midi_handle_pedal_input(msg.sysexArray[3], msg.sysexArray[4]);
-			//last_keep_alive = micros();
+			//keep_alive_received();
 		} else {
-			if (gs.r.check_keep_alive == 0 || last_keep_alive + 2000000 > micros())
+			if (host_midi_allowed())
 				MS1.send(msg);
 		}
 	} else {
@@ -587,7 +613,7 @@ void handleUsbMidiMessage(const Message<128> & msg)
 		case AfterTouchPoly:
 		case AfterTouchChannel:
 		case ProgramChange:
-			if (gs.r.check_keep_alive == 0 || last_keep_alive + 2000000 > micros())
+			if (host_midi_allowed())
 				MS1.send(msg);
 			break;
 		default:
