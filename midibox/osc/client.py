@@ -2,6 +2,7 @@ import socket
 import urllib.parse
 import time
 import re
+import queue
 import threading
 import mido
 
@@ -23,35 +24,25 @@ MIDIBOX_OSC_NAME = "MidiboxOSC"
 
 
 class _MidiboxOSCBrowser(ServiceListener):
-    """Browse the local network for the first published MidiboxOSC service."""
+    """Collect names of the published MidiboxOSC services.
+
+    The callbacks run in the ServiceBrowser thread, possibly even while the
+    Zeroconf instance is being closed, so they must not use the instance.
+    """
 
     def __init__(self, oscname: str = MIDIBOX_OSC_NAME) -> None:
         self._oscname = oscname
-        self._found: List[Tuple[str, int]] = []
-        self._event = threading.Event()
+        self.names: queue.SimpleQueue[str] = queue.SimpleQueue()
 
     def add_service(self, zc: Zeroconf, type_: str, name: str) -> None:
-        self._resolve(zc, type_, name)
+        if name.startswith(self._oscname):
+            self.names.put(name)
 
     def remove_service(self, zc: Zeroconf, type_: str, name: str) -> None:
         pass
 
     def update_service(self, zc: Zeroconf, type_: str, name: str) -> None:
-        self._resolve(zc, type_, name)
-
-    def _resolve(self, zeroconf: Zeroconf, service_type: str, name: str) -> None:
-        if not name.startswith(self._oscname):
-            return
-        info: Optional[ServiceInfo] = zeroconf.get_service_info(service_type, name, timeout=1000)
-        if info is None:
-            return
-        addrs = info.parsed_addresses()
-        if not addrs:
-            return
-        host = addrs[0]
-        port = info.port if info.port is not None else 4302
-        self._found.append((host, port))
-        self._event.set()
+        self.add_service(zc, type_, name)
 
 
 def find_midibox_osc(oscname: str = MIDIBOX_OSC_NAME, timeout: float = 5.0) -> Optional[Tuple[str, int]]:
@@ -63,13 +54,18 @@ def find_midibox_osc(oscname: str = MIDIBOX_OSC_NAME, timeout: float = 5.0) -> O
     browser = _MidiboxOSCBrowser(oscname=oscname)
     try:
         ServiceBrowser(zc, MIDIBOX_OSC_SERVICE_TYPE, listener=browser)
-        self_event = browser._event
-        end = time.time() + timeout
-        while not self_event.is_set() and time.time() < end:
-            if self_event.wait(0.2):
+        end = time.monotonic() + timeout
+        while (remaining := end - time.monotonic()) > 0:
+            try:
+                name = browser.names.get(timeout=remaining)
+            except queue.Empty:
                 break
-        if browser._found:
-            return browser._found[0]
+            info: Optional[ServiceInfo] = zc.get_service_info(MIDIBOX_OSC_SERVICE_TYPE, name, timeout=1000)
+            if info is None:
+                continue
+            addrs = info.parsed_addresses()
+            if addrs:
+                return addrs[0], info.port if info.port is not None else 4302
         return None
     finally:
         zc.close()
