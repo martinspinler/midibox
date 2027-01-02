@@ -140,14 +140,37 @@ void TUHMidiSerial::rx_cb(uint8_t xferred_bytes)
 
 size_t TUHMidiSerial::write(uint8_t byte)
 {
-	uint8_t buffer[1];
-	buffer[0] = byte;
+	/* Nobody listens: don't send stale data after the piano connects */
+	if (!tuh_midi_mounted(0))
+		return 1;
 
-	return tuh_midi_stream_write(0, 0, buffer, 1);
+	/* Drop only whole messages: decide on the status byte (except of the SysEx end) */
+	if ((byte & 0x80) && byte != 0xF7)
+		m_tx_drop = TX_QUEUE_SIZE - m_tx_count < TX_QUEUE_RESERVE;
+
+	if (m_tx_drop || m_tx_count >= TX_QUEUE_SIZE)
+		return 1;
+
+	m_tx_queue[(m_tx_head + m_tx_count) % TX_QUEUE_SIZE] = byte;
+	m_tx_count++;
+	return 1;
 }
 
-void TUHMidiSerial::tx_cb()
+/* Called periodically from the main loop */
+void TUHMidiSerial::tx_task()
 {
+	if (!tuh_midi_mounted(0)) {
+		m_tx_count = 0;
+		m_tx_drop = false;
+		return;
+	}
+
+	/* The USB stack doesn't accept data when its FIFO is full: keep them for the next time */
+	while (m_tx_count && tuh_midi_stream_write(0, 0, &m_tx_queue[m_tx_head], 1) == 1) {
+		m_tx_head = (m_tx_head + 1) % TX_QUEUE_SIZE;
+		m_tx_count--;
+	}
+
 	tuh_midi_write_flush(0);
 }
 

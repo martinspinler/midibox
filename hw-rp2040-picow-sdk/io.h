@@ -28,12 +28,20 @@ public:
 class TUHMidiSerial: public VirtualSerial
 {
 	std::vector<uint8_t> m_input_message;
-//	std::vector<uint8_t> m_output_message;
 	uint8_t m_buf[256];
+
+	/* Ring buffer for data which wait for the USB stack */
+	static const size_t TX_QUEUE_SIZE = 4096;
+	/* A new message is accepted only with this space left. Must be
+	 * greater than the longest message (SysEx), so it always fits whole */
+	static const size_t TX_QUEUE_RESERVE = 256;
+	uint8_t m_tx_queue[TX_QUEUE_SIZE];
+	size_t m_tx_head;
+	size_t m_tx_count;
+	bool m_tx_drop; /* Dropping rest of the current message */
 public:
-	TUHMidiSerial() {
+	TUHMidiSerial(): m_tx_head(0), m_tx_count(0), m_tx_drop(false) {
 		m_input_message.reserve(256);
-//		m_output_message.reserve(256);
 	}
 	virtual ~TUHMidiSerial() {}
 
@@ -45,7 +53,7 @@ public:
 	virtual size_t write(uint8_t);
 
 	void rx_cb(uint8_t);
-	void tx_cb();
+	void tx_task();
 };
 
 class UartMidiSerial: public VirtualSerial

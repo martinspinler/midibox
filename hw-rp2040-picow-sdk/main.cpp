@@ -223,7 +223,7 @@ int main(void)
 		tuh_task();
 		midi_loop();
 		check_inputs();
-		Serial_HW1.tx_cb();
+		Serial_HW1.tx_task();
 	}
 
 	return 0;
