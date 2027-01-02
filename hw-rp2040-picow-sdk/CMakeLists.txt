@@ -2,8 +2,7 @@ set(PROJECT midibox_pico_w)
 cmake_minimum_required(VERSION 3.12)
 set(PICO_BOARD pico_w)
 
-set(ARDUINO_LIBRARIES_DIR "$ENV{HOME}/Arduino/libraries")
-set(ARDUINO_CORE_DIR "$ENV{HOME}/.arduino15/packages/rp2040/hardware/rp2040/3.4.1/cores/rp2040")
+include(${CMAKE_CURRENT_LIST_DIR}/../cmake/arduino.cmake)
 
 include_directories(${ARDUINO_LIBRARIES_DIR}/MIDI_Library/src ${ARDUINO_LIBRARIES_DIR}/Protothreads/src)
 
