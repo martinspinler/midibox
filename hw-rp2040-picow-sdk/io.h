@@ -39,8 +39,9 @@ class TUHMidiSerial: public VirtualSerial
 	size_t m_tx_head;
 	size_t m_tx_count;
 	bool m_tx_drop; /* Dropping rest of the current message */
+	bool m_tx_overflow; /* Some message was dropped since the piano connected */
 public:
-	TUHMidiSerial(): m_tx_head(0), m_tx_count(0), m_tx_drop(false) {
+	TUHMidiSerial(): m_tx_head(0), m_tx_count(0), m_tx_drop(false), m_tx_overflow(false) {
 		m_input_message.reserve(256);
 	}
 	virtual ~TUHMidiSerial() {}
@@ -54,6 +55,7 @@ public:
 
 	void rx_cb(uint8_t);
 	void tx_task();
+	bool tx_overflow() const {return m_tx_overflow;}
 };
 
 class UartMidiSerial: public VirtualSerial

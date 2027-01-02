@@ -60,6 +60,7 @@ struct pedal_config_layer {
 
 enum {
 	GS_STATUS_INITED = 1,
+	GS_STATUS_TX_OVERFLOW = 2, /* Some messages for the piano were lost */
 };
 
 struct layer_state_reg {

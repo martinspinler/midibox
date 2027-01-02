@@ -148,8 +148,10 @@ size_t TUHMidiSerial::write(uint8_t byte)
 	if ((byte & 0x80) && byte != 0xF7)
 		m_tx_drop = TX_QUEUE_SIZE - m_tx_count < TX_QUEUE_RESERVE;
 
-	if (m_tx_drop || m_tx_count >= TX_QUEUE_SIZE)
+	if (m_tx_drop || m_tx_count >= TX_QUEUE_SIZE) {
+		m_tx_overflow = true;
 		return 1;
+	}
 
 	m_tx_queue[(m_tx_head + m_tx_count) % TX_QUEUE_SIZE] = byte;
 	m_tx_count++;
@@ -162,6 +164,7 @@ void TUHMidiSerial::tx_task()
 	if (!tuh_midi_mounted(0)) {
 		m_tx_count = 0;
 		m_tx_drop = false;
+		m_tx_overflow = false;
 		return;
 	}
 

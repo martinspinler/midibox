@@ -81,6 +81,8 @@ void midi_secondary_handle_input();
 
 void midi_change_tempo(unsigned long t);
 
+void midi_inform_lr_change(uint8_t l, uint8_t reg, uint8_t len);
+
 void midi_update_layer(struct layer_state &lr, struct layer_state_reg &lr_prev_r, struct midi_changes &changes);
 void midi_update_layer_pedal(struct layer_state &lr, struct layer_state_reg &lr_from_r, struct midi_changes &changes, bool from);
 

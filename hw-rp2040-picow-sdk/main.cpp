@@ -1,6 +1,7 @@
 #include "pico/stdlib.h"
 #include "hardware/adc.h"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -182,6 +183,20 @@ void check_inputs()
 	charlieplex(&pt_charlieplex);
 }
 
+/* Called from the main loop: the overflow arises in the middle of sending of another message */
+static void report_tx_overflow()
+{
+	uint8_t status = gs.r.status & ~GS_STATUS_TX_OVERFLOW;
+
+	if (Serial_HW1.tx_overflow())
+		status |= GS_STATUS_TX_OVERFLOW;
+
+	if (gs.r.status != status) {
+		gs.r.status = status;
+		midi_inform_lr_change(MIDIBOX_LAYER_ID_GLOBAL, offsetof(struct global_state_reg, status), 1);
+	}
+}
+
 void midi_host_rx_task(void);
 
 int main(void)
@@ -224,6 +239,7 @@ int main(void)
 		midi_loop();
 		check_inputs();
 		Serial_HW1.tx_task();
+		report_tx_overflow();
 	}
 
 	return 0;

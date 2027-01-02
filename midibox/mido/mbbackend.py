@@ -17,6 +17,8 @@ KEEP_ALIVE_PERIOD = 0.8
 # Bit in the global "status" register (offset 1 of global_state_reg)
 # set by the HW once it receives Active Sensing from the piano.
 GS_STATUS_INITED = 1
+# Set by the HW when some messages for the piano were lost
+GS_STATUS_TX_OVERFLOW = 2
 
 
 def get_first_diff_index(a: list[int], b: list[int], reverse: bool) -> Optional[int]:
@@ -64,6 +66,7 @@ class MidoMidibox(BaseMidibox):
 
     def __init__(self, port_name: str = "XIAO nRF52840", client_name: Optional[str] = None, virtual: bool = False, find: bool = True, debug: bool = False) -> None:
         self._log = logging.getLogger(__name__)
+        self._tx_overflow = False
         self._port_name = port_name
         self._client_name = client_name
         self._virtual = virtual
@@ -423,6 +426,10 @@ class MidoMidibox(BaseMidibox):
         c = self._config[self._LAYER_GENERAL]
         self.general.enabled = True if c[0] & 1 else False
         self.general.piano_connected = bool(c[1] & GS_STATUS_INITED) if len(c) > 1 else False
+        tx_overflow = bool(c[1] & GS_STATUS_TX_OVERFLOW) if len(c) > 1 else False
+        if tx_overflow and not self._tx_overflow:
+            self._log.warning("Midibox lost some messages for the piano")
+        self._tx_overflow = tx_overflow
         self.general.tempo = (c[4] << 7) + c[5]
 
         for i in range(8):
